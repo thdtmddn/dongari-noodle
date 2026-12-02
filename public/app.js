@@ -84,19 +84,35 @@ async function request(path, options = {}) {
   return body;
 }
 
-async function refresh({ renderNow = true } = {}) {
-  const data = await request('/api/state');
-  state.menu = data.menu;
-  state.tableCount = data.tableCount;
-  state.maxGuests = data.maxGuests;
-  state.active = data.active;
-  state.history = data.history;
-  state.metrics = data.metrics;
-  if (['waiting', 'table-status'].includes(state.modal) && state.selectedOrder) {
-    state.selectedOrder = state.active.find(order => order.id === state.selectedOrder.id) || null;
-    if (!state.selectedOrder) state.modal = null;
-  }
-  if (renderNow) render();
+let latestSnapshot;
+let refreshQueue = Promise.resolve();
+
+function refresh({ renderNow = true } = {}) {
+  // Serialize reads so a slower response cannot overwrite newer state.
+  const task = refreshQueue.then(async () => {
+    if (renderNow && state.busy) return false;
+    const data = await request('/api/state', { signal: AbortSignal.timeout(12000) });
+    if (renderNow && state.busy) return false;
+    const snapshot = JSON.stringify(data);
+    const changed = snapshot !== latestSnapshot;
+    latestSnapshot = snapshot;
+    state.menu = data.menu;
+    state.tableCount = data.tableCount;
+    state.maxGuests = data.maxGuests;
+    state.active = data.active;
+    state.history = data.history;
+    state.metrics = data.metrics;
+    if (['waiting', 'table-status', 'depart-confirm'].includes(state.modal) && state.selectedOrder) {
+      state.selectedOrder = state.active.find(order => order.id === state.selectedOrder.id) || null;
+      if (!state.selectedOrder) state.modal = null;
+      else if (state.modal === 'waiting' && state.selectedOrder.status !== 'pending') state.modal = 'table-status';
+    }
+    // The order form is a local draft. Keep its controls and focus intact.
+    if (renderNow && changed && state.screen !== 'order') render();
+    return true;
+  });
+  refreshQueue = task.catch(() => {});
+  return task;
 }
 
 function floorTable(number) {
@@ -440,7 +456,53 @@ document.addEventListener('keydown', event => {
   }
 });
 
-refresh().catch(error => showError(`서버에 연결할 수 없습니다: ${error.message}`));
+let syncTimer;
+let syncPending = false;
+let syncing = false;
+let connectionError = '';
+
+function queueSync(delay = 0) {
+  syncPending = true;
+  if (syncing || syncTimer !== undefined) return;
+  syncTimer = setTimeout(async () => {
+    syncTimer = undefined;
+    if (state.busy) return queueSync(100);
+    syncing = true;
+    syncPending = false;
+    let retryDelay = 0;
+    try {
+      if (!await refresh()) syncPending = true;
+      else if (connectionError) {
+        if (state.error === connectionError) {
+          state.error = '';
+          if (state.screen !== 'order') render();
+        }
+        connectionError = '';
+      }
+    } catch (error) {
+      if (latestSnapshot === undefined && !connectionError) {
+        connectionError = `서버에 연결할 수 없습니다: ${error.message}`;
+        showError(connectionError);
+      }
+      syncPending = true;
+      retryDelay = 3000;
+    } finally {
+      syncing = false;
+      if (syncPending) queueSync(retryDelay);
+    }
+  }, delay);
+}
+
+const events = typeof EventSource === 'function' ? new EventSource('/api/events') : null;
+events?.addEventListener('message', () => queueSync());
+events?.addEventListener('error', () => queueSync());
+window.addEventListener('online', () => queueSync());
+window.addEventListener('pageshow', () => queueSync());
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) queueSync();
+});
+queueSync();
+
 setInterval(() => {
   for (const element of app.querySelectorAll('[data-elapsed-start]')) {
     element.textContent = element.dataset.elapsedStyle === 'compact'
@@ -449,8 +511,9 @@ setInterval(() => {
   }
 }, 1000);
 setInterval(() => {
-  if (['floor', 'kitchen'].includes(state.screen) && (!state.modal || state.modal === 'table-status') && !state.busy) refresh().catch(() => {});
+  if (!events || events.readyState !== EventSource.OPEN) queueSync();
+}, 3000);
+// Reconcile even when a proxy leaves a quiet connection open.
+setInterval(() => {
+  if (events && events.readyState === EventSource.OPEN) queueSync();
 }, 15000);
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && ['floor', 'kitchen'].includes(state.screen) && !state.modal) refresh().catch(() => {});
-});

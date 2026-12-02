@@ -150,12 +150,32 @@ async function readJson(req) {
 }
 
 export function createApp(db) {
-  return createHttpServer(async (req, res) => {
+  const subscribers = new Set();
+  const notifyStateChanged = () => {
+    for (const subscriber of subscribers) subscriber.write('data: changed\n\n');
+  };
+
+  const server = createHttpServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     try {
       if (req.method === 'GET' && url.pathname === '/api/health') {
         db.prepare('SELECT 1').get();
         return sendJson(res, 200, { ok: true });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/events') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          'X-Accel-Buffering': 'no'
+        });
+        subscribers.add(res);
+        const heartbeat = setInterval(() => res.write(': keepalive\n\n'), 15000);
+        res.once('close', () => {
+          clearInterval(heartbeat);
+          subscribers.delete(res);
+        });
+        res.write('retry: 2000\ndata: connected\n\n');
+        return;
       }
       if (req.method === 'GET' && url.pathname === '/api/state') {
         const pending = db.prepare("SELECT * FROM orders WHERE status = 'pending'").all().map(serialize);
@@ -179,6 +199,7 @@ export function createApp(db) {
             VALUES (?, ?, ?, 'pending', ?, ?)`)
             .run(data.tableNumber, data.guestCount, JSON.stringify(data.selections), now, now);
           const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(result.lastInsertRowid);
+          notifyStateChanged();
           return sendJson(res, 201, { order: serialize(order) });
         } catch (error) {
           if (error.message.includes('UNIQUE constraint failed')) return sendJson(res, 409, { error: '이미 주문이 진행 중인 테이블입니다.' });
@@ -195,6 +216,7 @@ export function createApp(db) {
           WHERE id = ? AND status = 'pending'`)
           .run(data.guestCount, JSON.stringify(data.selections), now, id);
         if (!result.changes) return sendJson(res, 404, { error: '변경할 주문을 찾을 수 없습니다.' });
+        notifyStateChanged();
         return sendJson(res, 200, { order: serialize(db.prepare('SELECT * FROM orders WHERE id = ?').get(id)) });
       }
       const payMatch = url.pathname.match(/^\/api\/orders\/(\d+)\/pay$/);
@@ -214,6 +236,7 @@ export function createApp(db) {
             (order_id, table_number, status, created_at) VALUES (?, ?, 'awaiting_cook', ?)`)
             .run(id, order.table_number, now);
           db.exec('COMMIT');
+          notifyStateChanged();
           return sendJson(res, 200, { order: serialize(order), sessionId: Number(session.lastInsertRowid) });
         } catch (error) {
           db.exec('ROLLBACK');
@@ -233,7 +256,8 @@ export function createApp(db) {
         const now = new Date().toISOString();
         const result = db.prepare(`UPDATE table_sessions SET status = ?, ${column} = ?
           WHERE id = ? AND status = ?`).run(to, now, id, from);
-        if (!result.changes) return sendJson(res, 409, { error: '테이블 상태가 변경되었습니다. 화면을 새로고침해 주세요.' });
+        if (!result.changes) return sendJson(res, 409, { error: '다른 화면에서 테이블 상태가 이미 변경되었습니다.' });
+        notifyStateChanged();
         return sendJson(res, 200, { status: to, changedAt: now });
       }
       const staticFiles = {
@@ -262,12 +286,21 @@ export function createApp(db) {
       sendJson(res, 500, { error: '서버 오류가 발생했습니다.' });
     }
   });
+  return Object.assign(server, {
+    closeEventStreams() {
+      for (const subscriber of subscribers) subscriber.end();
+    }
+  });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const db = openDatabase();
   const port = Number(process.env.PORT) || 3000;
-  createApp(db).listen(port, '0.0.0.0', () => {
+  const server = createApp(db).listen(port, '0.0.0.0', () => {
     console.log(`라면가게 POS: http://localhost:${port}`);
+  });
+  process.once('SIGTERM', () => {
+    server.close(() => db.close());
+    server.closeEventStreams();
   });
 }
