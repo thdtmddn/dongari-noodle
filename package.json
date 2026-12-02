@@ -1,0 +1,15 @@
+{
+  "name": "ramen-club-pos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "라면가게 동아리 카운터 POS",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  }
+}
