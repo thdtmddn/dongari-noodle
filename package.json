@@ -1,15 +1,44 @@
 {
-  "name": "ramen-club-pos",
+  "name": "dongari-noodle-react",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
-  "description": "라면가게 동아리 카운터 POS",
-  "engines": {
-    "node": ">=26 <27"
-  },
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "test": "node --test"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test": "vitest run tests/pos.test.ts",
+    "test:e2e": "playwright test tests/pos.spec.ts",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@supabase/supabase-js": "2.120.1",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.94.0",
+    "next": "16.5.3",
+    "next-themes": "^0.4.6",
+    "pretendard": "1.3.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "shadcn": "^4.24.1",
+    "sonner": "^2.0.8",
+    "tw-animate-css": "^1.5.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "supabase": "3.7.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "vitest": "5.1.2"
   }
 }

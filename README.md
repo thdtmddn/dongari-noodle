@@ -1,30 +1,60 @@
 # 라면가게 동아리 POS
 
-Node.js 기반 웹 POS입니다. 카운터(`/`)와 주방(`/kitchen`)에서 같은 테이블 상태를 관리합니다.
+카운터와 주방이 하나의 Supabase Cloud 프로젝트에서 주문 상태를 공유합니다. Next.js App Router, TypeScript, React, Tailwind CSS, shadcn/ui와 ReUI를 사용합니다.
 
-## 빠른 시작
+## 실행
 
-Node.js 26을 설치한 뒤 프로젝트 폴더에서 `npm start`를 실행하세요. 외부 패키지는 필요하지 않습니다. 카운터는 `http://localhost:3000/`, 주방은 `http://localhost:3000/kitchen`에서 엽니다. 다른 기기에서는 `localhost` 대신 서버 컴퓨터 주소를 사용하세요. 개발용 자동 재시작은 `npm run dev`, 검증은 `npm test`입니다.
+Node.js 26과 npm을 사용합니다. 이 PC에서는 프로젝트 루트의 `.env.local`에 연결 정보를 설정했습니다.
 
-## 사용 흐름
+```powershell
+npm ci
+npm run dev
+```
 
-1. 카운터에서 빈 테이블을 선택하고 인원(1~12명)을 정합니다.
-2. 고객마다 열라면 또는 참깨라면과 토핑(없음, 파, 치즈, 떡)을 고르고 **보내기**를 누릅니다.
-3. **결제 대기** 팝업에서 주문을 변경하거나 **결제 완료**를 누릅니다. 이 버튼은 실제 결제 연동 없이 상태만 변경합니다.
-4. 결제 후 테이블은 회색 **조리 대기 중**이 됩니다. 주방에서 **조리 시작**을 누르면 **조리 중**, **조리 완료**를 누르면 **식사 중**이 됩니다. 조리 중 주문 카드는 빨간색입니다.
-5. 식사 중에는 카운터 테이블 카드에 초 단위 점유 시간이 표시됩니다. 카드의 **퇴실**을 누르고 확인하면 테이블이 비어 새 주문을 받을 수 있습니다.
+- [카운터](http://localhost:3000/)에서 테이블을 누르거나 숫자 1~8로 선택합니다. 인원은 1~12명이며 ↑와 ↓로 조절할 수 있습니다.
+- 라면과 토핑을 고른 후 Ctrl+Enter로 전송합니다. Esc로 창을 닫거나 배치도로 돌아갑니다. 결제 전에는 주문과 인원을 변경할 수 있습니다.
+- 결제 완료 버튼은 결제 사실을 기록합니다. [주방](http://localhost:3000/kitchen)에서 조리 시작과 완료를 누르면 식사 시간이 흐르기 시작합니다. 카운터에서 퇴실을 확인하면 테이블이 비워집니다.
+- 최근 결제 30건과 전체 기록의 구간별 평균을 표시합니다. 각 구간은 종료 시각이 기록됐을 때 집계합니다.
+- 태블릿에서 접속하려면 같은 네트워크에 있는 서버 PC의 주소와 포트를 사용합니다. 앱과 주문 API는 로그인 없이 동작하므로 운영 기기만 접근할 수 있는 네트워크에서 실행하세요.
 
-주방 화면은 태블릿용 큰 버튼과 메뉴 글씨, 두 열 주문 목록을 사용합니다. 카운터에서는 테이블 상태와 최근 결제 내역 30건을 볼 수 있습니다.
+## 클라우드 연결
 
-## 통계와 저장
+현재 연결된 DB에 초기 마이그레이션이 적용되어 있습니다. 새 Supabase 프로젝트를 사용하는 경우 다음 순서로 설정합니다.
 
-카운터 상단은 이용 중인 테이블 수와 세 평균 시간을 표시합니다: **조리 대기~조리 완료**, **조리 중~조리 완료**, **조리 대기~퇴실**. 상태 변경 시각은 SQLite에 저장되며 완료된 구간만 평균에 포함됩니다. 퇴실 평균에는 퇴실한 세션만 포함됩니다. 기록이 없으면 **기록 없음**으로 표시합니다.
+1. Supabase SQL Editor에서 `supabase/migrations`의 SQL을 시간순으로 실행합니다.
+2. `.env.example`을 `.env.local`로 복사한 뒤 프로젝트 URL과 Publishable Key를 채웁니다. 아래 명령을 한 번 실행하면 서버 토큰이 파일에 저장되고 등록용 해시만 출력됩니다.
 
-기본 DB는 `data/pos.sqlite`이며 Git에 포함하지 않습니다. `PORT`와 `DB_PATH` 환경 변수로 포트와 DB 경로를 바꿀 수 있습니다. Render 배포 시 `DB_PATH`를 영구 저장소 경로로 지정해야 기록이 유지됩니다. 상태 확인 주소는 `GET /api/health`입니다. 가격 계산과 결제 수단 입력 기능은 아직 없습니다.
+```powershell
+node -e "const c=require('node:crypto'),fs=require('node:fs');const t=c.randomBytes(32).toString('hex');const file='.env.local';const env=fs.readFileSync(file,'utf8');if(!/^POS_SERVER_TOKEN=\r?$/m.test(env))throw Error('Check token field');fs.writeFileSync(file,env.replace(/^POS_SERVER_TOKEN=/m,'POS_SERVER_TOKEN='+t));console.log(c.createHash('sha256').update(t).digest('hex'))"
+```
 
-## 키보드 조작
+3. SQL Editor에서 아래 값에 출력된 해시를 넣고 실행합니다.
 
-- 숫자 `1`~`8`: 카운터 테이블 선택
-- 인원 팝업의 `↑`/`↓`: 인원 변경
-- `Esc`: 팝업 닫기 또는 주문 화면에서 테이블 화면으로 돌아가기
-- 주문 화면의 `Ctrl+Enter`: 주문 보내기
+```sql
+insert into pos_private.server_keys(digest) values ('여기에_64자리_해시');
+```
+
+4. 서버를 시작하고 `/api/health`에서 `{"ok":true}` 응답을 확인합니다. 서버를 옮길 때는 세 환경 변수를 함께 설정합니다. `POS_SERVER_TOKEN`은 서버 전용이며 브라우저에 노출하거나 Git에 올리지 않습니다.
+
+## 구조와 동기화
+
+- `src/app`에 페이지와 API, `src/features`에 카운터·주문·주방 UI, `src/components`에 공통 컴포넌트가 있습니다.
+- `src/lib/supabase/server.ts`에서 주문 API와 DB를 연결합니다. 주문과 점유 세션의 ID는 같습니다. 테이블마다 활성 주문을 하나만 허용하고, 현재 상태가 일치하는 경우에만 다음 단계로 이동합니다.
+- `src/hooks/use-pos.ts`에서 Supabase Realtime으로 `pos_signal` 변경을 구독하고 `/api/state`를 다시 조회합니다. 연결 중에는 15초, 연결이 끊기면 3초마다 상태를 확인합니다. 주문 입력 초안은 기기에 유지됩니다.
+
+## 검증
+
+```powershell
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+Chrome으로 실제 주문을 생성하는 Playwright 테스트는 활성 주문이 없는 별도 테스트용 DB에 연결한 서버에서 실행합니다. 종료 후 결제 기록 한 건이 남습니다.
+
+```powershell
+$env:POS_E2E_URL = 'http://127.0.0.1:3000'
+npm run test:e2e
+```
