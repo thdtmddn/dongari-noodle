@@ -133,7 +133,7 @@ export function Counter({ state, mutate, busy, offline }: {
           {panel?.kind === "guests" && (
             <>
               <DialogHeader>
-                <DialogTitle>테이블 {pad(panel.table)} · 몇 분이 앉으셨나요?</DialogTitle>
+                <DialogTitle>테이블 {pad(panel.table)} · 인원 선택</DialogTitle>
                 <DialogDescription>1명부터 {maxGuests}명까지 선택할 수 있습니다.</DialogDescription>
               </DialogHeader>
               <div className="flex justify-center py-4"><GuestCount count={count} change={setCount} /></div>
@@ -172,7 +172,7 @@ export function Counter({ state, mutate, busy, offline }: {
           {panel?.kind === "receipt" && (
             <>
               <DialogHeader className="items-center pt-6 pb-3 text-center">
-                <CheckCircle2 aria-hidden className="mb-2 size-16 text-primary" strokeWidth={1.8} />
+                <CheckCircle2 aria-hidden className="size-10 text-primary" />
                 <DialogTitle className="payment-title">결제 완료</DialogTitle>
                 <DialogDescription className="text-sm text-muted-foreground">
                   주문이 완료되었습니다
@@ -186,7 +186,7 @@ export function Counter({ state, mutate, busy, offline }: {
       <AlertDialog open={panel?.kind === "depart" && !!current} onOpenChange={(value) => { if (!value && !busy) close(); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>테이블 {current?.tableNumber} 퇴실 처리할까요?</AlertDialogTitle>
+            <AlertDialogTitle>테이블 {current && pad(current.tableNumber)} 퇴실 처리</AlertDialogTitle>
             <AlertDialogDescription>퇴실 후 이 테이블에 새 주문을 받을 수 있습니다.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
