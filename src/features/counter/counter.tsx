@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ChevronDown, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -51,6 +52,7 @@ export function Counter({ state, mutate, busy, offline }: {
 }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [count, setCount] = useState(2);
+  const [paying, setPaying] = useState(false);
   const nextButton = useRef<HTMLButtonElement>(null);
   const lastTable = useRef<number | null>(null);
   const current = panel?.kind === "detail" || panel?.kind === "depart"
@@ -101,8 +103,14 @@ export function Counter({ state, mutate, busy, offline }: {
   }
 
   async function pay(order: Order) {
-    const result = await mutate({ path: "orders/" + order.id + "/pay", version: order.updatedAt });
-    if (result?.order) setPanel({ kind: "receipt" });
+    if (paying || busy || offline) return;
+    setPaying(true);
+    try {
+      const result = await mutate({ path: "orders/" + order.id + "/pay", version: order.updatedAt });
+      if (result?.order) setPanel({ kind: "receipt" });
+    } finally {
+      setPaying(false);
+    }
   }
 
   async function depart() {
@@ -126,9 +134,9 @@ export function Counter({ state, mutate, busy, offline }: {
       }} />
 
       <Dialog open={!!panel && panel.kind !== "depart" && (panel.kind !== "detail" || !!current)}
-        onOpenChange={(value) => { if (!value && !busy) close(); }}>
+        onOpenChange={(value) => { if (!value && !busy && !paying) close(); }}>
         <DialogContent initialFocus={panel?.kind === "guests" ? nextButton : undefined}
-          className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!busy}>
+          className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!busy && !paying}>
           {panel?.kind === "history" && <History history={state.history} />}
           {panel?.kind === "guests" && (
             <>
@@ -154,15 +162,18 @@ export function Counter({ state, mutate, busy, offline }: {
                 </DialogDescription>
               </DialogHeader>
               <Summary order={current} />
-              {current.status === "pending" && (
+              {(current.status === "pending" || paying) && (
                 <DialogFooter>
-                  <Button type="button" variant="outline" size="lg" disabled={busy} onClick={() => setPanel({
+                  <Button type="button" variant="outline" size="lg" disabled={busy || paying} onClick={() => setPanel({
                     kind: "form", data: { table: current.tableNumber, count: current.guestCount, original: current },
                   })}>주문 변경</Button>
-                  <Button type="button" size="lg" disabled={busy || offline} onClick={() => pay(current)}>결제 완료</Button>
+                  <LoadingButton type="button" size="lg" disabled={busy || offline}
+                    loading={paying} loadingLabel="결제 처리 중" onClick={() => pay(current)}>
+                    결제 완료
+                  </LoadingButton>
                 </DialogFooter>
               )}
-              {current.status === "dining" && (
+              {current.status === "dining" && !paying && (
                 <DialogFooter>
                   <Button type="button" size="lg" onClick={() => setPanel({ kind: "depart", id: current.id })}>퇴실</Button>
                 </DialogFooter>
