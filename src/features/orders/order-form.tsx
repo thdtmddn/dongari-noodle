@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Check, Send, Soup } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -69,7 +69,7 @@ export function OrderForm({ table, count, original, busy, offline, mutate, done,
         <div className="title-row">
           <div>
             <h1>테이블 {pad(table)} · {original ? "주문 변경" : "새 주문"}</h1>
-            <p className="mt-1 text-muted-foreground">{completed} / {draft.length}명 선택 완료</p>
+            <p className="mt-2 text-muted-foreground">{completed} / {draft.length}명 선택 완료</p>
           </div>
           <GuestCount count={draft.length} change={resize} />
         </div>
@@ -82,9 +82,9 @@ export function OrderForm({ table, count, original, busy, offline, mutate, done,
                 <div className="choices">
                   {menu.ramen.map((item, i) => (
                     <Button key={item.id} type="button" size="lg" id={i === 0 ? "ramen-" + index : undefined}
-                      aria-pressed={person.ramen === item.id} variant="outline"
+                      aria-pressed={person.ramen === item.id} variant={person.ramen === item.id ? "default" : "outline"}
                       onClick={() => update(index, { ramen: item.id })}>
-                      {item.name}
+                      <Soup />{item.name}
                     </Button>
                   ))}
                 </div>
@@ -94,8 +94,9 @@ export function OrderForm({ table, count, original, busy, offline, mutate, done,
                 <div className="choices">
                   {menu.toppings.map((item) => (
                     <Button type="button" key={item.id} size="lg" variant="outline"
+                      className="aria-pressed:border-primary aria-pressed:bg-primary/5 aria-pressed:text-primary"
                       aria-pressed={person.topping === item.id} onClick={() => update(index, { topping: item.id })}>
-                      {item.id === "none" ? "없음" : item.name}
+                      {person.topping === item.id && <Check />}{item.id === "none" ? "없음" : item.name}
                     </Button>
                   ))}
                 </div>
@@ -104,7 +105,7 @@ export function OrderForm({ table, count, original, busy, offline, mutate, done,
           </Card>
         ))}
         <div className="form-footer">
-          <span className="shortcut"><kbd>Esc</kbd> 돌아가기 <kbd>Ctrl + Enter</kbd> 보내기</span>
+          <span className="shortcut">Esc 돌아가기 · Ctrl + Enter 보내기</span>
           <Button type="submit" size="lg" className="min-h-11 min-w-40" disabled={busy || offline}>
             <Send />{busy ? "처리 중…" : offline ? "연결 대기 중" : original ? "변경 내용 보내기" : "보내기"}
           </Button>

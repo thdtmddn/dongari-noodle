@@ -16,13 +16,13 @@ const NumberFieldContext = createContext<{
 } | null>(null)
 
 const numberFieldGroupVariants = cva(
-  "relative flex w-full justify-between border border-input data-disabled:pointer-events-none data-disabled:opacity-50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive focus-within:has-aria-invalid:border-destructive focus-within:has-aria-invalid:ring-destructive/20 dark:focus-within:has-aria-invalid:ring-destructive/40 rounded-lg bg-transparent dark:bg-input/30 transition-colors duration-150 ease-[var(--ease-pos)] focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-2",
+  "relative flex w-full justify-between border border-input data-disabled:pointer-events-none data-disabled:opacity-50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive focus-within:has-aria-invalid:border-destructive focus-within:has-aria-invalid:ring-destructive/20 dark:focus-within:has-aria-invalid:ring-destructive/40 rounded-lg bg-transparent dark:bg-input/30 transition-colors focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-3",
   {
     variants: {
       size: {
         sm: "h-7 text-sm",
         default: "h-8 text-sm",
-        lg: "h-11 text-base",
+        lg: "h-9 text-sm",
       },
     },
     defaultVariants: {
@@ -32,7 +32,7 @@ const numberFieldGroupVariants = cva(
 )
 
 const numberFieldButtonVariants = cva(
-  "relative flex shrink-0 cursor-pointer items-center justify-center transition-colors duration-150 ease-[var(--ease-pos)] pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 hover:bg-accent",
+  "relative flex shrink-0 cursor-pointer items-center justify-center transition-colors pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 hover:bg-accent",
   {
     variants: {
       // Ladders restored from the pre-rename source. Rhea was added after they
@@ -42,7 +42,7 @@ const numberFieldButtonVariants = cva(
         sm: ["px-1.5", "[&_svg:not([class*='size-'])]:size-3.5"],
         default:
           ["px-2", "[&_svg:not([class*='size-'])]:size-4"],
-        lg: ["px-3", "[&_svg:not([class*='size-'])]:size-4"],
+        lg: ["px-2.5", "[&_svg:not([class*='size-'])]:size-4"],
       },
     },
     defaultVariants: {

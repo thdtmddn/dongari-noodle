@@ -18,9 +18,9 @@ function Clock() {
   }, []);
   if (!now) return null;
   return (
-    <time className="hidden items-center gap-3 border-l pl-4 text-sm text-muted-foreground md:flex">
+    <time className="hidden items-center gap-3 border-l pl-5 text-sm font-medium text-muted-foreground md:flex">
       {now.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" })}
-      <b className="text-base font-semibold tabular-nums text-foreground">
+      <b className="text-base tabular-nums text-foreground">
         {now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}
       </b>
     </time>
@@ -38,7 +38,7 @@ export function Pos({ screen }: { screen: "counter" | "kitchen" }) {
     <>
       <header className="site-header">
         <div className="wrap flex items-center">
-          <div className="brand"><span><Soup aria-hidden /></span>라면가게</div>
+          <div className="brand"><span><Soup aria-hidden strokeWidth={2.2} /></span>라면가게</div>
           <nav className="nav" aria-label="작업 화면">
             {links.map(({ key, name, href, icon: Icon }) => (
               <Link key={key} href={href} aria-current={key === screen ? "page" : undefined}>
@@ -46,7 +46,7 @@ export function Pos({ screen }: { screen: "counter" | "kitchen" }) {
               </Link>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-4">
+          <div className="ml-auto flex items-center gap-5">
             <div className="sync" role="status">
               <i className="status-dot" data-state={offline ? "cooking" : live ? "dining" : "pending"} />
               {offline ? "연결 끊김" : !state ? "연결 중" : live ? "실시간 연결" : "자동 갱신"}
