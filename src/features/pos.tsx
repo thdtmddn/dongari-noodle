@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChefHat, LayoutGrid, LoaderCircle, RefreshCw, Soup, WifiOff } from "lucide-react";
+import { ChefHat, LayoutGrid, RefreshCw, Soup, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePos } from "@/hooks/use-pos";
 import { Counter } from "./counter/counter";
@@ -55,17 +55,16 @@ export function Pos({ screen }: { screen: "counter" | "kitchen" }) {
           </div>
         </div>
       </header>
-      <main className="wrap workspace" aria-busy={busy}>
+      <main className="wrap workspace" aria-busy={busy || !state}>
         {offline && (
           <div className="flex flex-wrap items-center justify-center gap-3 bg-destructive/10 p-4" role="alert">
             <WifiOff size={18} />연결이 끊어졌습니다. 최신 상태를 다시 불러오는 중입니다.
             <Button type="button" variant="outline" onClick={refresh}><RefreshCw />다시 시도</Button>
           </div>
         )}
-        {!state && !offline && <p role="status" className="flex justify-center gap-2 py-20"><LoaderCircle className="animate-spin" />주문 불러오는 중</p>}
-        {state && (screen === "kitchen"
+        {screen === "kitchen"
           ? <Kitchen state={state} busy={busy || offline} mutate={mutate} />
-          : <Counter state={state} busy={busy} offline={offline} mutate={mutate} />)}
+          : <Counter state={state} busy={busy} offline={offline} mutate={mutate} />}
       </main>
     </>
   );

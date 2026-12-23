@@ -160,7 +160,7 @@ kbd {
   transition: border-color .15s, background-color .15s;
 }
 .seat-main b { font-size: 26px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.15; }
-.seat-main:hover, .seat-main:focus-visible { border-color: var(--primary); color: var(--primary); background: #fff5ef; }
+.seat-main:not(:disabled):hover, .seat-main:focus-visible { border-color: var(--primary); color: var(--primary); background: #fff5ef; }
 .room:has(.seat[data-state=dining]) {
   grid-template-rows: repeat(3, minmax(96px, 1fr));
 }
@@ -180,7 +180,7 @@ kbd {
 .legend span { gap: 6px; }
 .status-panel { align-self: start; }
 .status-row { width: 100%; min-height: clamp(59px,7.35vh,84px); padding: 8px 18px; gap: 12px; }
-.status-row:hover { background: var(--muted); }
+.status-row:not(:disabled):hover { background: var(--muted); }
 .status-row strong { font-size: 15px; font-weight: 650; }
 .row-number {
   display: grid; place-items: center; width: 36px; height: 36px;

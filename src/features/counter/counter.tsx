@@ -48,7 +48,7 @@ function History({ history }: Pick<Snapshot, "history">) {
 }
 
 export function Counter({ state, mutate, busy, offline }: {
-  state: Snapshot; mutate: Mutate; busy: boolean; offline: boolean;
+  state?: Snapshot; mutate: Mutate; busy: boolean; offline: boolean;
 }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [count, setCount] = useState(2);
@@ -56,9 +56,10 @@ export function Counter({ state, mutate, busy, offline }: {
   const nextButton = useRef<HTMLButtonElement>(null);
   const lastTable = useRef<number | null>(null);
   const current = panel?.kind === "detail" || panel?.kind === "depart"
-    ? state.active.find((order) => order.id === panel.id) : undefined;
+    ? state?.active.find((order) => order.id === panel.id) : undefined;
 
   function open(table: number) {
+    if (!state) return;
     lastTable.current = table;
     const order = state.active.find((active) => active.tableNumber === table);
     setCount(2);
@@ -81,7 +82,7 @@ export function Counter({ state, mutate, busy, offline }: {
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
-      if (busy || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (!state || busy || event.altKey || event.metaKey || event.ctrlKey) return;
       if (!panel && /^[1-8]$/.test(event.key)) {
         event.preventDefault();
         document.getElementById("table-" + event.key)?.click();
@@ -95,7 +96,7 @@ export function Counter({ state, mutate, busy, offline }: {
     }
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
-  }, [busy, panel]);
+  }, [state, busy, panel]);
 
   if (panel?.kind === "form") {
     return <OrderForm {...panel.data} busy={busy} offline={offline} mutate={mutate} close={close}
@@ -122,7 +123,7 @@ export function Counter({ state, mutate, busy, offline }: {
     <>
       <div className="title-row">
         <h1>테이블 관리</h1>
-        <Button type="button" size="lg" variant="outline"
+        <Button type="button" size="lg" variant="outline" disabled={!state}
           onClick={() => { lastTable.current = null; setPanel({ kind: "history" }); }}>
           <ReceiptText />결제 내역
         </Button>
@@ -137,7 +138,7 @@ export function Counter({ state, mutate, busy, offline }: {
         onOpenChange={(value) => { if (!value && !busy && !paying) close(); }}>
         <DialogContent initialFocus={panel?.kind === "guests" ? nextButton : undefined}
           className="max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!busy && !paying}>
-          {panel?.kind === "history" && <History history={state.history} />}
+          {panel?.kind === "history" && state && <History history={state.history} />}
           {panel?.kind === "guests" && (
             <>
               <DialogHeader>
