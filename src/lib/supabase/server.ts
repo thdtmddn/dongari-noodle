@@ -1,7 +1,19 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { maxGuests, menu, tableCount, type Selection, type Snapshot } from "@/lib/pos";
-import { createSchema, editSchema, transitions } from "@/lib/validation";
+import { maxGuests, menu, tableCount, type ItemStatus, type OrderItem, type Selection, type Snapshot } from "@/lib/pos";
+import { createSchema, editSchema, itemTransitions, transitions } from "@/lib/validation";
+
+interface ItemRow {
+  id: number;
+  order_id: number;
+  item_index: number;
+  ramen: Selection["ramen"];
+  topping: Selection["topping"];
+  status: ItemStatus;
+  cooking_started_at: string | null;
+  completed_at: string | null;
+  updated_at: string;
+}
 
 interface Row {
   id: number;
@@ -14,6 +26,21 @@ interface Row {
   paid_at: string | null;
   cooking_started_at: string | null;
   dining_started_at: string | null;
+  items?: ItemRow[];
+}
+
+function serializeItem(row: ItemRow): OrderItem {
+  return {
+    id: row.id,
+    orderId: row.order_id,
+    itemIndex: row.item_index,
+    ramen: row.ramen,
+    topping: row.topping,
+    status: row.status,
+    cookingStartedAt: row.cooking_started_at,
+    completedAt: row.completed_at,
+    updatedAt: row.updated_at,
+  };
 }
 
 function serialize(row: Row) {
@@ -61,7 +88,10 @@ export async function snapshot(healthOnly = false) {
     ...serialize(row),
     status: row.status,
     ...(row.paid_at && {
-      sessionId: row.id, cookingStartedAt: row.cooking_started_at, diningStartedAt: row.dining_started_at,
+      sessionId: row.id,
+      cookingStartedAt: row.cooking_started_at,
+      diningStartedAt: row.dining_started_at,
+      items: (row.items ?? []).map(serializeItem),
     }),
   }));
   return { active, history: data.history.map(serialize), metrics: data.metrics, tableCount, maxGuests, menu };
@@ -128,4 +158,18 @@ export async function transition(id: string, action: string, version?: string | 
   }
   if (action === "pay") return { order: serialize(data), sessionId: data.id };
   return { status: to, changedAt: data.updated_at };
+}
+
+export async function transitionItem(id: string, action: string, version?: string | null) {
+  if (!Object.hasOwn(itemTransitions, action)) throw new RequestError(404, "잘못된 요청입니다.");
+  const { from, to } = itemTransitions[action as keyof typeof itemTransitions];
+  const query = database().from("pos_order_items").update({ status: to })
+    .eq("id", orderId(id)).eq("status", from);
+  if (version) query.eq("updated_at", version);
+  const { data, error } = await query.select().maybeSingle<ItemRow>();
+  if (error) throw error;
+  if (!data) {
+    throw new RequestError(409, "다른 화면에서 주문 상태가 변경되었습니다.");
+  }
+  return { item: serializeItem(data), status: to, changedAt: data.updated_at };
 }

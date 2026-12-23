@@ -9,8 +9,11 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Elapsed, Summary } from "@/components/order-info";
-import { maxGuests, pad, statusNames, timeLabel, type Order, type Snapshot } from "@/lib/pos";
+import { Progress } from "@/components/ui/progress";
+import { Elapsed, OrderProgressBadge, Summary } from "@/components/order-info";
+import {
+  maxGuests, orderProgress, pad, statusNames, timeLabel, type Order, type Snapshot,
+} from "@/lib/pos";
 import type { Mutate } from "@/hooks/use-pos";
 import { OrderForm, type OrderFormData } from "../orders/order-form";
 import { GuestCount } from "../orders/guest-count";
@@ -152,35 +155,50 @@ export function Counter({ state, mutate, busy, offline }: {
               </DialogFooter>
             </>
           )}
-          {panel?.kind === "detail" && current && (
-            <>
-              <DialogHeader>
-                <DialogTitle>테이블 {pad(current.tableNumber)} · {statusNames[current.status]}</DialogTitle>
-                <DialogDescription>
-                  {current.guestCount}명 · {current.diningStartedAt
-                    ? <>식사 시작 {timeLabel(current.diningStartedAt)} · 점유 <Elapsed start={current.diningStartedAt} /></>
-                    : timeLabel(current.createdAt) + " 주문"}
-                </DialogDescription>
-              </DialogHeader>
-              <Summary order={current} />
-              {(current.status === "pending" || paying) && (
-                <DialogFooter>
-                  <Button type="button" variant="outline" size="lg" disabled={busy || paying} onClick={() => setPanel({
-                    kind: "form", data: { table: current.tableNumber, count: current.guestCount, original: current },
-                  })}>주문 변경</Button>
-                  <LoadingButton type="button" size="lg" disabled={busy || offline}
-                    loading={paying} loadingLabel="결제 처리 중" onClick={() => pay(current)}>
-                    결제 완료
-                  </LoadingButton>
-                </DialogFooter>
-              )}
-              {current.status === "dining" && !paying && (
-                <DialogFooter>
-                  <Button type="button" size="lg" onClick={() => setPanel({ kind: "depart", id: current.id })}>퇴실</Button>
-                </DialogFooter>
-              )}
-            </>
-          )}
+          {panel?.kind === "detail" && current && (() => {
+            const progress = current.status !== "pending" ? orderProgress(current) : undefined;
+            const percent = progress && progress.total > 0
+              ? Math.round((progress.completed / progress.total) * 100)
+              : 0;
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle>테이블 {pad(current.tableNumber)} · {statusNames[current.status]}</DialogTitle>
+                  <DialogDescription>
+                    {current.guestCount}명 · {current.diningStartedAt
+                      ? <>식사 시작 {timeLabel(current.diningStartedAt)} · 점유 <Elapsed start={current.diningStartedAt} /></>
+                      : timeLabel(current.createdAt) + " 주문"}
+                  </DialogDescription>
+                </DialogHeader>
+                {progress && (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-muted-foreground">조리 진행률</span>
+                      <OrderProgressBadge completed={progress.completed} total={progress.total} />
+                    </div>
+                    <Progress value={percent} aria-label={`조리 진행률 ${progress.completed} / ${progress.total}`} />
+                  </div>
+                )}
+                <Summary order={current} />
+                {(current.status === "pending" || paying) && (
+                  <DialogFooter>
+                    <Button type="button" variant="outline" size="lg" disabled={busy || paying} onClick={() => setPanel({
+                      kind: "form", data: { table: current.tableNumber, count: current.guestCount, original: current },
+                    })}>주문 변경</Button>
+                    <LoadingButton type="button" size="lg" disabled={busy || offline}
+                      loading={paying} loadingLabel="결제 처리 중" onClick={() => pay(current)}>
+                      결제 완료
+                    </LoadingButton>
+                  </DialogFooter>
+                )}
+                {current.status === "dining" && !paying && (
+                  <DialogFooter>
+                    <Button type="button" size="lg" onClick={() => setPanel({ kind: "depart", id: current.id })}>퇴실</Button>
+                  </DialogFooter>
+                )}
+              </>
+            );
+          })()}
           {panel?.kind === "receipt" && (
             <>
               <DialogHeader className="items-center pt-6 pb-3 text-center">

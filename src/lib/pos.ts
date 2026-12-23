@@ -22,11 +22,37 @@ export const statusNames = {
   dining: "식사 중",
 };
 export type Status = keyof typeof statusNames;
+export const itemStatusNames = {
+  awaiting_cook: "조리 대기",
+  cooking: "조리 중",
+  completed: "조리 완료",
+} as const;
+export type ItemStatus = keyof typeof itemStatusNames;
 export type Selection = {
   ramen: (typeof menu.ramen)[number]["id"];
   topping: (typeof menu.toppings)[number]["id"];
 };
 export type Draft = Omit<Selection, "ramen"> & { ramen: Selection["ramen"] | "" };
+
+export type OrderItem = Selection & {
+  id: number;
+  orderId: number;
+  itemIndex: number;
+  status: ItemStatus;
+  cookingStartedAt: string | null;
+  completedAt: string | null;
+  updatedAt: string;
+};
+export type OrderProgress = {
+  completed: number;
+  cooking: number;
+  total: number;
+};
+export type KitchenTicket = OrderItem & {
+  tableNumber: number;
+  paidAt: string;
+  progress: OrderProgress;
+};
 
 export type Order = {
   id: number;
@@ -43,6 +69,7 @@ export type ActiveOrder = Order & {
   sessionId?: number;
   cookingStartedAt?: string | null;
   diningStartedAt?: string | null;
+  items?: OrderItem[];
 };
 export type Metric = { averageSeconds: number | null; count: number };
 export type Snapshot = {
@@ -50,6 +77,39 @@ export type Snapshot = {
   history: Order[];
   metrics: Record<"waitToComplete" | "cookingToComplete" | "waitToDeparture", Metric>;
 };
+
+export function orderProgress(order: Pick<ActiveOrder, "selections" | "items" | "status">): OrderProgress {
+  const total = order.items?.length ? order.items.length : order.selections.length;
+  if (order.status === "dining") {
+    return { completed: total, cooking: 0, total };
+  }
+  const items = order.items ?? [];
+  let completed = 0;
+  let cooking = 0;
+  for (const item of items) {
+    if (item.status === "completed") completed += 1;
+    else if (item.status === "cooking") cooking += 1;
+  }
+  return { completed, cooking, total };
+}
+
+export function kitchenTickets(active: ActiveOrder[]): KitchenTicket[] {
+  return active
+    .filter((order) => Boolean(order.paidAt) && (order.status === "awaiting_cook" || order.status === "cooking"))
+    .sort((a, b) => Date.parse(a.paidAt!) - Date.parse(b.paidAt!) || a.id - b.id)
+    .flatMap((order) => {
+      const progress = orderProgress(order);
+      return (order.items ?? [])
+        .filter((item) => item.status !== "completed")
+        .sort((a, b) => a.itemIndex - b.itemIndex)
+        .map((item) => ({
+          ...item,
+          tableNumber: order.tableNumber,
+          paidAt: order.paidAt!,
+          progress,
+        }));
+    });
+}
 
 export function menuName(id: string) {
   return [...menu.ramen, ...menu.toppings].find((item) => item.id === id)?.name ?? id;

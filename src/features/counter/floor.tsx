@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Elapsed, StatusBadge } from "@/components/order-info";
-import { duration, pad, statusNames, tables, timeLabel, type ActiveOrder, type Snapshot } from "@/lib/pos";
+import {
+  duration, orderProgress, pad, statusNames, tables, timeLabel, type ActiveOrder, type Snapshot,
+} from "@/lib/pos";
 
 const metrics = [
   { key: "waitToComplete", title: "조리 대기 → 완료 평균", icon: Timer, tone: "violet" },
@@ -73,6 +75,9 @@ function TableSeat({ number, order, loading, open, depart }: Pick<FloorProps, "o
   number: number; order?: ActiveOrder; loading: boolean;
 }) {
   const status = order?.status ?? "empty";
+  const progress = order && (order.status === "awaiting_cook" || order.status === "cooking")
+    ? orderProgress(order)
+    : undefined;
   return (
     <div className="seat" data-state={status}>
       <button type="button" id={"table-" + number} className="seat-main" disabled={loading}
@@ -81,9 +86,13 @@ function TableSeat({ number, order, loading, open, depart }: Pick<FloorProps, "o
         <b>{pad(number)}</b>
         {loading ? (
           <Skeleton className="mt-0.5 h-4 w-16" />
-        ) : order ? <span className="flex items-center gap-1">
+        ) : order ? <span className="flex items-center gap-1 tabular-nums">
           <i className="status-dot" data-state={status} />
-          {order.diningStartedAt ? <Elapsed start={order.diningStartedAt} compact /> : statusNames[status] + " · " + order.guestCount + "명"}
+          {order.diningStartedAt
+            ? <Elapsed start={order.diningStartedAt} compact />
+            : progress
+              ? statusNames[status] + " · " + progress.completed + "/" + progress.total
+              : statusNames[status] + " · " + order.guestCount + "명"}
         </span> : <span className="vacant"><Plus size={13} strokeWidth={2.4} />새 주문</span>}
       </button>
       {order?.status === "dining" && (
@@ -136,23 +145,30 @@ export function Floor({ state, open, depart }: FloorProps) {
           </div>
         </CardHeader>
         <div className="divide-y border-t">
-          {rows.map(({ number, order }) => (
-            <button type="button" key={number} disabled={loading} onClick={() => open(number)} className="status-row">
-              <span className="row-number" data-state={order?.status ?? "empty"}>{pad(number)}</span>
-              <span className="flex flex-col gap-0.5 text-left">
-                <strong>테이블 {number}</strong>
-                {order && <span className="text-xs text-muted-foreground">
-                  {order.guestCount}명 · {order.diningStartedAt
-                    ? <Elapsed start={order.diningStartedAt} compact />
-                    : timeLabel(order.createdAt) + " 주문"}
-                </span>}
-              </span>
-              <span className="ml-auto">
-                {loading ? <Skeleton className="h-6 w-16 rounded-full" /> : <StatusBadge status={order?.status ?? "empty"} />}
-              </span>
-              <ChevronRight size={16} className="text-muted-foreground" />
-            </button>
-          ))}
+          {rows.map(({ number, order }) => {
+            const progress = order && (order.status === "awaiting_cook" || order.status === "cooking")
+              ? orderProgress(order)
+              : undefined;
+            return (
+              <button type="button" key={number} disabled={loading} onClick={() => open(number)} className="status-row">
+                <span className="row-number" data-state={order?.status ?? "empty"}>{pad(number)}</span>
+                <span className="flex flex-col gap-0.5 text-left">
+                  <strong>테이블 {number}</strong>
+                  {order && <span className="text-xs text-muted-foreground tabular-nums">
+                    {order.guestCount}명 · {order.diningStartedAt
+                      ? <Elapsed start={order.diningStartedAt} compact />
+                      : progress
+                        ? `조리 완료 ${progress.completed}/${progress.total}`
+                        : timeLabel(order.createdAt) + " 주문"}
+                  </span>}
+                </span>
+                <span className="ml-auto">
+                  {loading ? <Skeleton className="h-6 w-16 rounded-full" /> : <StatusBadge status={order?.status ?? "empty"} />}
+                </span>
+                <ChevronRight size={16} className="text-muted-foreground" />
+              </button>
+            );
+          })}
         </div>
       </Card>
     </div>

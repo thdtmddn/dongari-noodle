@@ -58,11 +58,12 @@
   - 주문과 점유 세션은 **동일한 ID**를 사용합니다(결제 이후 활성 주문에 `sessionId` 포함).
   - 테이블당 활성 주문(`status <> 'departed'`)은 **1건**만 허용됩니다(`pos_one_active_table` 부분 유일 인덱스). 퇴실 처리 후 새 주문을 받을 수 있습니다.
   - 인원·메뉴 수정은 `pending` 상태에서만 허용됩니다.
-  - 주방(`/kitchen`)은 `awaiting_cook`과 `cooking` 상태 주문만 **결제 시각(`paidAt`) 오름차순**으로 표시합니다.
-  - 식사/점유 경과 시간(`Elapsed`)은 **조리 완료 시각(`diningStartedAt`)**부터 계산합니다.
+  - 주방(`/kitchen`)은 결제 완료 시 `public.pos_order_items`로 분리된 **개별 메뉴 항목**(`awaiting_cook`, `cooking`)만 **결제 시각(`paidAt`)·주문 ID·항목 순번(`itemIndex`) 오름차순**으로 표시합니다.
+  - 첫 메뉴 조리 시작 시 테이블이 `cooking`이 되고, **모든 메뉴가 조리 완료되면** 테이블이 `dining`(식사 중)으로 전환됩니다. 카운터와 주방에 `조리 완료 / 주문 메뉴 갯수`를 표시합니다.
+  - 식사/점유 경과 시간(`Elapsed`)은 **모든 메뉴 조리 완료 시각(`diningStartedAt`)**부터 계산합니다.
 - **시각 기록 및 통계**:
-  - `created_at` 외의 `updated_at`, `paid_at`, `cooking_started_at`, `dining_started_at`, `departed_at`은 DB 트리거 `pos_transition`이 기록합니다.
-  - 통계(`waitToComplete`, `cookingToComplete`, `waitToDeparture`)와 최근 결제 내역(최대 30건)은 서버 RPC `public.pos_state()`가 전체 결제 기록 기준으로 계산합니다. 각 평균은 해당 종료 시각이 기록된 주문만 집계합니다.
+  - `created_at` 외의 `updated_at`, `paid_at`, `cooking_started_at`, `dining_started_at`, `departed_at` 및 `pos_order_items`의 조리 시각은 DB 트리거가 기록합니다.
+  - 통계(`waitToComplete`, `cookingToComplete`는 메뉴 항목별, `waitToDeparture`는 주문별)와 최근 결제 내역(최대 30건)은 서버 RPC `public.pos_state()`가 전체 결제 기록 기준으로 계산합니다. 각 평균은 해당 종료 시각이 기록된 항목/주문만 집계합니다.
 - **연쇄 영향 확인**: 메뉴 ID, 상태, 테이블 수, 인원 제한을 바꿀 때는 `src/lib/pos.ts`, `src/lib/validation.ts`(Zod), SQL 제약·트리거, 배치도/단축키, 기존 결제 내역 호환성, 테스트(`tests/pos.test.ts`, `tests/pos.spec.ts`)를 모두 점검합니다.
 
 ---
@@ -78,7 +79,8 @@
 | `POST` | `/api/orders` | 새 주문 생성 (`201`) |
 | `PATCH` | `/api/orders/[id]` | `pending` 주문 인원·메뉴 수정 (`If-Match: updatedAt`) |
 | `POST` | `/api/orders/[id]/pay` | 결제 완료 (`pending` → `awaiting_cook`, `If-Match: updatedAt`) |
-| `POST` | `/api/sessions/[id]/[action]` | `start`(조리 시작), `complete`(조리 완료), `depart`(퇴실) |
+| `POST` | `/api/items/[id]/[action]` | 메뉴별 `start`(조리 시작), `complete`(조리 완료, `If-Match: updatedAt`) |
+| `POST` | `/api/sessions/[id]/[action]` | `depart`(퇴실) |
 
 ### 동기화 및 동시성 규칙
 

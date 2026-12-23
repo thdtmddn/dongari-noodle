@@ -55,13 +55,13 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   `pending`(결제 대기) → `awaiting_cook`(조리 대기) → `cooking`(조리 중) → `dining`(식사 중) → `departed`(퇴실)
 
 - 주문과 점유 세션은 동일한 ID를 사용한다. 한 테이블에 활성 주문을 하나만 허용하며, 퇴실 처리 후 다음 주문을 받을 수 있다.
-- 인원·메뉴 변경은 `pending` 상태에서만 허용한다. 결제 완료는 결제 사실을 기록하며, 주방은 결제 이후 주문을 결제 시각순으로 표시한다. 식사 및 점유 시간은 조리 완료 시각부터 계산한다.
-- 결제·조리 시작·조리 완료·퇴실 시각은 DB 트리거가 기록한다. 통계는 서버의 `pos_state()`에서 계산하며, 최근 결제 내역 최대 30건과 전체 기록의 평균을 제공한다. 각 평균에는 해당 종료 시각이 기록된 주문만 포함한다.
+- 인원·메뉴 변경은 `pending` 상태에서만 허용한다. 결제 완료는 결제 사실을 기록하고 `pos_order_items`에 메뉴별(그릇별) 조리 항목을 생성한다. 주방은 결제 이후의 미완료 메뉴 항목을 결제 시각·주문·항목순으로 개별 표시한다. 첫 메뉴가 조리 시작되면 테이블 상태가 `cooking`이 되고, 모든 메뉴가 조리 완료되면 `dining`(식사 중)으로 전환된다. 카운터와 주방은 `조리 완료 / 주문 메뉴 갯수`를 함께 표시한다. 식사 및 점유 시간은 조리 완료 시각부터 계산한다.
+- 결제·조리 시작·조리 완료·퇴실 시각은 DB 트리거가 기록한다. 통계는 서버의 `pos_state()`에서 계산하며, 최근 결제 내역 최대 30건과 전체 기록의 평균(`waitToComplete`/`cookingToComplete`는 메뉴 항목별, `waitToDeparture`는 주문별)을 제공한다. 각 평균에는 해당 종료 시각이 기록된 항목/주문만 포함한다.
 - 메뉴 ID, 상태, 테이블 수 또는 인원 제한을 변경할 때는 Zod, SQL 제약·트리거, 화면 배치 및 단축키, 기존 결제 내역, 관련 테스트의 영향까지 확인한다.
 
 ## API, 동기화 및 데이터 무결성
 
-- 화면에서는 `usePos()`의 `state`, `mutate()`, `refresh()`를 사용한다. 주문 생성은 `POST /api/orders`, 수정은 `PATCH /api/orders/[id]`, 결제는 `POST /api/orders/[id]/pay`, 조리 및 퇴실은 `POST /api/sessions/[id]/[action]`을 사용한다.
+- 화면에서는 `usePos()`의 `state`, `mutate()`, `refresh()`를 사용한다. 주문 생성은 `POST /api/orders`, 수정은 `PATCH /api/orders/[id]`, 결제는 `POST /api/orders/[id]/pay`, 메뉴별 조리 시작·완료는 `POST /api/items/[id]/[action]`, 퇴실은 `POST /api/sessions/[id]/depart`를 사용한다.
 - DB를 주문 상태의 기준으로 삼는다. Realtime의 `pos_signal`은 갱신 신호만 제공하며, 실제 주문 데이터는 `/api/state`에서 다시 조회한다. 상태 및 health 응답은 캐시 없이 제공한다.
 - 조회 응답 순서, 변경 요청 잠금, 요청 완료 후 재조회, 연결 상태 표시를 유지한다. Realtime 연결 시 15초, 연결 끊김 시 3초의 보완 폴링과 재연결·화면 복귀 시 갱신 처리를 고려한다. 진행 중인 주문 초안은 갱신된 스냅샷과 독립적으로 유지한다.
 - 주문 수정과 결제에는 `If-Match` 및 `updatedAt`을 사용해 오래된 요청의 충돌을 감지한다. 상태 변경 쿼리의 이전 상태 조건, DB의 활성 테이블 유일 인덱스 및 전이 트리거를 유지한다. 중복 클릭, 여러 기기의 동시 조작, 요청 실패 시에도 일관된 상태를 유지한다.

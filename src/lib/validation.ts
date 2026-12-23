@@ -15,7 +15,10 @@ export const createSchema = editSchema.safeExtend({
 
 export const transitions = {
   pay: { from: "pending", to: "awaiting_cook" },
-  start: { from: "awaiting_cook", to: "cooking" },
-  complete: { from: "cooking", to: "dining" },
   depart: { from: "dining", to: "departed" },
+} as const;
+
+export const itemTransitions = {
+  start: { from: "awaiting_cook", to: "cooking" },
+  complete: { from: "cooking", to: "completed" },
 } as const;
