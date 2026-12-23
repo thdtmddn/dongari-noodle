@@ -134,6 +134,9 @@
 - **개발 서버 및 브라우저 탐색**: Windows에서 샌드박스 내부에 띄운 로컬 서버는 브라우저나 후속 명령에서 접근할 수 없으며 Supabase Cloud 네트워크에도 연결되지 않습니다. 개발 서버(`npm.cmd run dev`)를 열어 브라우저로 확인할 때는 샌드박스 외부에서 백그라운드 데몬으로 실행해야 합니다.
 - **빌드 시 `.next` `EPERM` 주의**: 프로젝트가 OneDrive 폴더(`c:\Users\songs\OneDrive\AI-Workspace\dongari-noodle`)에 위치해 있어 `npm.cmd run build` 시 기존 `.next/static/` 삭제 단계에서 `EPERM`이 발생할 수 있습니다(`HANDOFF.md` 참고). 발생 시 실행 중인 `next dev` 프로세스나 OneDrive 동기화 점유 여부를 먼저 확인하세요.
 - **검증 기준**:
-  - 코드 변경 시 영향 범위에 따라 `lint`, `typecheck`(`next typegen && tsc --noEmit`), `test`(Vitest), `build`를 실행하고, 실행하지 못한 검증은 완료 보고에 사유를 명시합니다.
+  - 코드 변경 시 영향 범위에 따라 `lint`, `typecheck`(`next typegen && tsc --noEmit`), `test`(Vitest), `build`를 실행하고, 실행하지 못한 검증은 완료 보고에 사유와 함께 명시합니다.
   - Playwright E2E(`npm.cmd run test:e2e`)는 Chrome을 사용하며 실제 주문 쓰기와 결제 기록 1건을 남깁니다. 반드시 **활성 주문이 없는 별도 테스트 DB**에 연결된 서버 주소를 `$env:POS_E2E_URL`로 지정해 실행하세요.
   - 설치·환경 설정·운영 방법이 바뀌면 `README.md`, `.env.example`, `AGENTS.md`, `GEMINI.md`의 일치 여부를 함께 확인합니다.
+- **Git 커밋 규칙**:
+  - 사용자의 메시지 하나에 대한 요청 작업을 모두 끝낼 때마다 변경 사항을 `git commit` 합니다.
+  - 커밋 메시지는 실제 작업 및 변경 내용에 맞게 작성합니다.
